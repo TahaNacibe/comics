@@ -86,7 +86,7 @@ class SheetHeading extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(
-              fontWeight: FontWeight.w650, letterSpacing: -0.35)),
+              fontWeight: FontWeight.w600, letterSpacing: -0.35)),
             if (subtitle != null) ...[
               const SizedBox(height: 4),
               Text(subtitle!, style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -196,7 +196,7 @@ class ConfirmActionSheet extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w650)),
+                fontWeight: FontWeight.w600)),
             ),
           ],
         ),
