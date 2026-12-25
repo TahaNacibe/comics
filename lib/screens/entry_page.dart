@@ -90,17 +90,30 @@ class _EntryPageState extends State<EntryPage> {
             ),
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-              sliver: SliverList.separated(
-                itemCount: _chapters.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 2),
-                itemBuilder: (context, index) {
-                  final chapter = _chapters[index];
-                  return _ChapterTile(
-                    key: ValueKey('${chapter.path}-$_progressRevision'),
-                    entry: widget.entry,
-                    chapter: chapter,
-                    onTap: () => _openChapter(chapter),
-                    onDelete: () => _deleteChapter(chapter),
+              sliver: SliverLayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.crossAxisExtent;
+                  final columns = width >= 1000 ? 6 : width >= 760 ? 5 : width >= 560 ? 4 : width >= 380 ? 3 : 2;
+                  return SliverGrid(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisSpacing: 14,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.62,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final chapter = _chapters[index];
+                        return _ChapterCard(
+                          key: ValueKey('${chapter.path}-$_progressRevision'),
+                          entry: widget.entry,
+                          chapter: chapter,
+                          onTap: () => _openChapter(chapter),
+                          onDelete: () => _deleteChapter(chapter),
+                        );
+                      },
+                      childCount: _chapters.length,
+                    ),
                   );
                 },
               ),
@@ -110,17 +123,25 @@ class _EntryPageState extends State<EntryPage> {
   }
 }
 
-class _ChapterTile extends StatefulWidget {
+class _ChapterCard extends StatefulWidget {
   final LiberaryEntry entry;
   final Chapter chapter;
   final VoidCallback onTap;
   final VoidCallback onDelete;
-  const _ChapterTile({super.key, required this.entry, required this.chapter, required this.onTap, required this.onDelete});
+
+  const _ChapterCard({
+    super.key,
+    required this.entry,
+    required this.chapter,
+    required this.onTap,
+    required this.onDelete,
+  });
+
   @override
-  State<_ChapterTile> createState() => _ChapterTileState();
+  State<_ChapterCard> createState() => _ChapterCardState();
 }
 
-class _ChapterTileState extends State<_ChapterTile> {
+class _ChapterCardState extends State<_ChapterCard> {
   late Future<ResponseBlock> _progress;
   bool _errorSheetQueued = false;
 
@@ -139,47 +160,132 @@ class _ChapterTileState extends State<_ChapterTile> {
   }
 
   @override
-  Widget build(BuildContext context) => Material(
-    color: Theme.of(context).colorScheme.surfaceContainerLow,
-    borderRadius: BorderRadius.circular(10),
-    child: InkWell(
-      onTap: widget.onTap,
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: colors.surfaceContainerLow,
       borderRadius: BorderRadius.circular(10),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 8),
-        child: Row(children: [
-          ChapterCover(chapter: widget.chapter, width: 48, height: 66,
-            borderRadius: BorderRadius.circular(6)),
-          const SizedBox(width: 12),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(chapterTitle(widget.chapter.path), maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w500)),
-            const SizedBox(height: 5),
-            FutureBuilder<ResponseBlock>(
-              future: _progress,
-              builder: (context, snapshot) {
-                final response = snapshot.data;
-                if (snapshot.hasError || (response != null && !response.success)) {
-                  final error = response?.error.isNotEmpty == true ? response!.error : 'Could not load reading progress.';
-                  _reportProgressError(error, response?.paylaod ?? snapshot.error);
-                  return const Text('Progress unavailable', style: TextStyle(fontSize: 11));
-                }
-                if (snapshot.connectionState != ConnectionState.done || response == null) {
-                  return Text('${widget.chapter.pagesCount} pages', style: Theme.of(context).textTheme.bodySmall);
-                }
-                final progress = response.paylaod as ChapterReadingProgress?;
-                if (progress == null) return Text('${widget.chapter.pagesCount} pages', style: Theme.of(context).textTheme.bodySmall);
-                final status = progress.completed ? 'Completed' :
-                  'Page ${progress.pageIndex + 1} of ${widget.chapter.pagesCount}';
-                return Text('${widget.chapter.pagesCount} pages  ·  $status',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant));
-              },
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: widget.onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ChapterCover(
+                    chapter: widget.chapter,
+                    width: double.infinity,
+                    height: double.infinity,
+                    borderRadius: BorderRadius.zero,
+                  ),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.72),
+                      borderRadius: BorderRadius.circular(20),
+                      child: IconButton(
+                        tooltip: 'Delete chapter',
+                        visualDensity: VisualDensity.compact,
+                        constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                        padding: EdgeInsets.zero,
+                        onPressed: widget.onDelete,
+                        icon: const Icon(LucideIcons.trash2, size: 16, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                  FutureBuilder<ResponseBlock>(
+                    future: _progress,
+                    builder: (context, snapshot) {
+                      final response = snapshot.data;
+                      if (snapshot.hasError || (response != null && !response.success)) {
+                        final error = response?.error.isNotEmpty == true
+                            ? response!.error
+                            : 'Could not load reading progress.';
+                        _reportProgressError(error, response?.paylaod ?? snapshot.error);
+                        return const SizedBox.shrink();
+                      }
+                      if (snapshot.connectionState != ConnectionState.done || response == null) {
+                        return const SizedBox.shrink();
+                      }
+                      final progress = response.paylaod as ChapterReadingProgress?;
+                      if (progress == null) return const SizedBox.shrink();
+                      return Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          color: Colors.black.withValues(alpha: 0.72),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    minHeight: 4,
+                                    value: progress.completed
+                                        ? 1
+                                        : ((progress.pageIndex + 1) / widget.chapter.pagesCount)
+                                            .clamp(0.0, 1.0),
+                                    backgroundColor: Colors.white24,
+                                    color: progress.completed ? Colors.greenAccent : Colors.white,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Text(
+                                progress.completed
+                                    ? 'Done'
+                                    : '${progress.pageIndex + 1}/${widget.chapter.pagesCount}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
-          ])),
-          IconButton(tooltip: 'Delete chapter', onPressed: widget.onDelete,
-            icon: const Icon(LucideIcons.trash2, size: 18)),
-        ]),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 8, 9),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    chapterTitle(widget.chapter.path),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${widget.chapter.pagesCount} pages',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
