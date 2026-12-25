@@ -19,6 +19,7 @@ class _HomePageState extends State<HomePage> {
   bool _loading = true;
   String? _error;
   String _query = '';
+  bool _searchVisible = false;
 
   List<LiberaryEntry> get _visibleEntries => _entries
       .where((entry) => entry.title.toLowerCase().contains(_query.trim().toLowerCase()))
@@ -84,10 +85,18 @@ class _HomePageState extends State<HomePage> {
     final entries = _visibleEntries;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Luna Comics'),
+        title: const Text('Library'),
         actions: [
           IconButton(
-            tooltip: 'Library folder',
+            tooltip: 'Search',
+            onPressed: () => setState(() {
+              _searchVisible = !_searchVisible;
+              if (!_searchVisible) _query = '';
+            }),
+            icon: Icon(_searchVisible ? LucideIcons.x : LucideIcons.search),
+          ),
+          IconButton(
+            tooltip: 'Choose library folder',
             onPressed: _showFolderPicker,
             icon: const Icon(LucideIcons.folderOpen),
           ),
@@ -96,14 +105,14 @@ class _HomePageState extends State<HomePage> {
             onPressed: _refreshLibrary,
             icon: const Icon(LucideIcons.refreshCw),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 4),
         ],
       ),
       body: _buildBody(entries),
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Import comic archive',
         onPressed: _showImport,
-        icon: const Icon(LucideIcons.plus, size: 19),
-        label: const Text('Add comics'),
+        child: const Icon(LucideIcons.plus),
       ),
     );
   }
@@ -128,73 +137,88 @@ class _HomePageState extends State<HomePage> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 18),
-            sliver: SliverToBoxAdapter(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('YOUR COLLECTION', style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: const Color(0xFF777873), letterSpacing: 1.4, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 5),
-                Text('${_entries.length} ${_entries.length == 1 ? 'series' : 'series'}',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                    fontWeight: FontWeight.w700, letterSpacing: -0.7)),
-                const SizedBox(height: 18),
-                TextField(
+          if (_searchVisible)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+              sliver: SliverToBoxAdapter(
+                child: TextField(
+                  autofocus: true,
                   onChanged: (value) => setState(() => _query = value),
                   textInputAction: TextInputAction.search,
-                  decoration: InputDecoration(
-                    hintText: 'Search your library',
-                    prefixIcon: const Icon(LucideIcons.search, size: 19),
-                    filled: true,
-                    fillColor: Colors.white,
-                    contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFECECE9))),
-                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFECECE9))),
-                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFF6558D3), width: 1.4)),
+                  decoration: const InputDecoration(
+                    hintText: 'Search titles',
+                    prefixIcon: Icon(LucideIcons.search, size: 19),
+                    isDense: true,
                   ),
                 ),
-              ],
-            )),
-          ),
+              ),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
+              sliver: SliverToBoxAdapter(
+                child: Row(children: [
+                  Text('${_entries.length} titles',
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  const Spacer(),
+                  const Icon(LucideIcons.layoutGrid, size: 17, color: Color(0xFFAAAAB3)),
+                  const SizedBox(width: 6),
+                  Text('Library', style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                ]),
+              ),
+            ),
           if (entries.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
               child: Center(child: Padding(
                 padding: const EdgeInsets.all(32),
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  Container(
-                    width: 76, height: 76,
-                    decoration: BoxDecoration(color: const Color(0xFFEDEBFA), borderRadius: BorderRadius.circular(24)),
-                    child: const Icon(LucideIcons.bookOpen, size: 32, color: Color(0xFF6558D3)),
-                  ),
-                  const SizedBox(height: 18),
-                  Text(_query.isEmpty ? 'Your library is empty' : 'No comics found',
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 7),
-                  Text(_query.isEmpty ? 'Import a comic archive to get started.' : 'Try another title.',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: Colors.black54),
-                    textAlign: TextAlign.center),
+                  Icon(LucideIcons.library, size: 42,
+                    color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  const SizedBox(height: 16),
+                  Text(_query.isEmpty ? 'Your library is empty' : 'No titles found',
+                    style: Theme.of(context).textTheme.titleMedium),
+                  const SizedBox(height: 6),
+                  Text(_query.isEmpty ? 'Import CBZ or CBR archives to start reading.' : 'Try a different search.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant)),
+                  if (_query.isEmpty) ...[
+                    const SizedBox(height: 18),
+                    FilledButton.icon(
+                      onPressed: _showImport,
+                      icon: const Icon(LucideIcons.plus, size: 18),
+                      label: const Text('Import archive'),
+                    ),
+                  ],
                 ]),
               )),
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 112),
-              sliver: SliverGrid(
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 210,
-                  mainAxisSpacing: 16,
-                  crossAxisSpacing: 14,
-                  childAspectRatio: 0.67,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) => _LibraryCard(
-                    entry: entries[index],
-                    onTap: () => _openEntry(entries[index]),
-                  ),
-                  childCount: entries.length,
-                ),
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 96),
+              sliver: SliverLayoutBuilder(
+                builder: (context, constraints) {
+                  final width = constraints.crossAxisExtent;
+                  final columns = width >= 900 ? 6 : width >= 650 ? 5 : width >= 430 ? 4 : 3;
+                  return SliverGrid(
+                    gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: columns,
+                      mainAxisSpacing: 14,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.57,
+                    ),
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) => _LibraryCard(
+                        entry: entries[index],
+                        onTap: () => _openEntry(entries[index]),
+                      ),
+                      childCount: entries.length,
+                    ),
+                  );
+                },
               ),
             ),
         ],
@@ -211,11 +235,13 @@ class _LibraryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cover = entry.chapters.isEmpty ? null : entry.chapters.first;
+    final colors = Theme.of(context).colorScheme;
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(9),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -224,27 +250,45 @@ class _LibraryCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   ClipRRect(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(8),
                     child: cover == null
-                      ? ColoredBox(color: const Color(0xFFECECE9), child: Icon(LucideIcons.bookOpen, size: 34, color: Colors.grey.shade500))
-                      : ChapterCover(chapter: cover, width: double.infinity, height: double.infinity,
-                          borderRadius: BorderRadius.circular(14)),
+                      ? ColoredBox(
+                          color: colors.surfaceContainerHighest,
+                          child: Icon(LucideIcons.bookOpen, size: 30, color: colors.onSurfaceVariant))
+                      : ChapterCover(
+                          chapter: cover,
+                          width: double.infinity,
+                          height: double.infinity,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
                   ),
                   Positioned(
-                    right: 9, top: 9,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
-                      decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.68), borderRadius: BorderRadius.circular(20)),
-                      child: Text('${entry.chapters.length} ch',
-                        style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                    right: 5,
+                    top: 5,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.72),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        child: Text('${entry.chapters.length}',
+                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
+                      ),
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(height: 9),
-            Text(entry.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.2)),
+            const SizedBox(height: 6),
+            Text(entry.title,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: colors.onSurface,
+                height: 1.18,
+                fontWeight: FontWeight.w500,
+              )),
           ],
         ),
       ),

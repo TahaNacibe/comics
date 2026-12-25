@@ -5,7 +5,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:luna_comics/core/models/chapter.dart';
 import 'package:luna_comics/services/file_manager.dart';
 
-/// Displays a chapter's first CBZ page, falling back to a book icon.
 class ChapterCover extends StatefulWidget {
   final Chapter chapter;
   final double width;
@@ -56,23 +55,39 @@ class _ChapterCoverState extends State<ChapterCover> {
         future: _cover,
         builder: (context, snapshot) {
           final bytes = snapshot.data;
-          if (bytes != null) {
-            return Image.memory(
-              bytes,
-              fit: BoxFit.cover,
-              // Decode near thumbnail size, not at the full page size.
-              cacheWidth:
-                  (widget.width * MediaQuery.devicePixelRatioOf(context) * 2)
-                      .round(),
+          if (bytes == null) {
+            return ColoredBox(
+              color: Theme.of(context).colorScheme.surfaceContainerHighest,
+              child: Icon(
+                LucideIcons.bookOpen,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+                size: 22,
+              ),
             );
           }
-          return ColoredBox(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            child: Icon(
-              LucideIcons.bookOpen,
-              color: Theme.of(context).colorScheme.primary,
-              size: 22,
-            ),
+
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final logicalWidth = widget.width.isFinite
+                  ? widget.width
+                  : constraints.maxWidth;
+              final pixelWidth = logicalWidth *
+                  MediaQuery.devicePixelRatioOf(context) * 1.6;
+              final cacheWidth = pixelWidth.isFinite && pixelWidth > 0
+                  ? pixelWidth.round()
+                  : null;
+
+              return Image.memory(
+                bytes,
+                fit: BoxFit.cover,
+                cacheWidth: cacheWidth,
+                filterQuality: FilterQuality.medium,
+                errorBuilder: (_, _, _) => ColoredBox(
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  child: const Icon(LucideIcons.imageOff, size: 22),
+                ),
+              );
+            },
           );
         },
       ),
