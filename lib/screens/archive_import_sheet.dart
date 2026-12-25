@@ -241,22 +241,20 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              _complete ? 'Import complete' : 'Add to library',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w650),
-            ),
-          ),
-          if (!_busy)
-            IconButton(
-              tooltip: 'Close',
-              onPressed: () => Navigator.pop(context, _complete),
-              icon: const Icon(LucideIcons.x, size: 18),
-            ),
-        ],
+      SheetHeading(
+        title: _complete ? 'Import complete' : 'Add to library',
+        subtitle: _complete
+            ? 'Your comics have been added.'
+            : 'Choose an archive and review its chapters.',
+        trailing: !_busy
+            ? IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.pop(context, _complete),
+                icon: const Icon(LucideIcons.x, size: 19),
+              )
+            : null,
       ),
+      const SizedBox(height: 14),
       Flexible(
         child: SingleChildScrollView(
           child: _complete ? _buildComplete() : _buildCurrentStage(),
