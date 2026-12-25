@@ -11,6 +11,7 @@ import 'package:luna_comics/helpers/chapter_title.dart';
 import 'package:luna_comics/helpers/resposne_handler.dart';
 import 'package:luna_comics/services/file_manager.dart';
 import 'package:luna_comics/services/progress_manager.dart';
+import 'package:luna_comics/widgets/floating_bottom_sheet.dart';
 
 class ChapterReaderPage extends StatefulWidget {
   final LiberaryEntry entry;
@@ -224,6 +225,11 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
           children: [
             PageView.builder(
               controller: _pageController,
+              // Let the image receive drag gestures while zoomed. At fit scale,
+              // horizontal swipes continue to navigate between pages.
+              physics: _zoom > 1.05
+                  ? const NeverScrollableScrollPhysics()
+                  : const PageScrollPhysics(),
               itemCount: _pageCount,
               onPageChanged: _onPageChanged,
               itemBuilder: (context, index) => _ChapterPage(
@@ -417,6 +423,8 @@ class _ChapterPageState extends State<_ChapterPage> {
       return GestureDetector(
         onDoubleTap: widget.onDoubleTap,
         child: InteractiveViewer(
+          panEnabled: true,
+          scaleEnabled: true,
           transformationController: _transformController,
           minScale: 1,
           maxScale: 4,
