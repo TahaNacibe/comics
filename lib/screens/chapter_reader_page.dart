@@ -203,6 +203,7 @@ class _ChapterPage extends StatefulWidget {
 class _ChapterPageState extends State<_ChapterPage> {
   late Future<Uint8List?> _page;
   late final TransformationController _transformController;
+  Size _viewportSize = Size.zero;
 
   @override
   void initState() {
@@ -247,7 +248,8 @@ class _ChapterPageState extends State<_ChapterPage> {
 
   void _applyRequestedZoom() {
     final scale = widget.zoomRequest.value;
-    final size = MediaQuery.sizeOf(context);
+    final size = _viewportSize;
+    if (size.isEmpty) return;
     final offset = (1 - scale) / 2;
     _transformController.value = Matrix4.identity()
       ..translate(size.width * offset, size.height * offset)
@@ -273,20 +275,25 @@ class _ChapterPageState extends State<_ChapterPage> {
         child: Text('${snapshot.error}', style: const TextStyle(color: Colors.white), textAlign: TextAlign.center)));
       final bytes = snapshot.data;
       if (bytes == null) return const Center(child: CircularProgressIndicator());
-      return GestureDetector(
-        onDoubleTap: widget.onDoubleTap,
-        child: InteractiveViewer(
-          transformationController: _transformController,
-          minScale: 1,
-          maxScale: 4,
-          boundaryMargin: const EdgeInsets.all(64),
-          onInteractionUpdate: (_) => widget.onZoomChanged(_transformController.value.getMaxScaleOnAxis()),
-          child: Center(child: Image.memory(
-            bytes,
-            fit: BoxFit.contain,
-            cacheWidth: (MediaQuery.sizeOf(context).width * MediaQuery.devicePixelRatioOf(context) * 1.5).round(),
-          )),
-        ),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          _viewportSize = constraints.biggest;
+          return GestureDetector(
+            onDoubleTap: widget.onDoubleTap,
+            child: InteractiveViewer(
+              transformationController: _transformController,
+              minScale: 1,
+              maxScale: 4,
+              boundaryMargin: const EdgeInsets.all(64),
+              onInteractionUpdate: (_) => widget.onZoomChanged(_transformController.value.getMaxScaleOnAxis()),
+              child: Center(child: Image.memory(
+                bytes,
+                fit: BoxFit.contain,
+                cacheWidth: (constraints.maxWidth * MediaQuery.devicePixelRatioOf(context) * 1.5).round(),
+              )),
+            ),
+          );
+        },
       );
     },
   );
