@@ -364,11 +364,11 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
   );
 
   static const _importSteps = [
-    'READ FILE',
-    'EXTRACT ARCHIVE',
-    'LOAD PAGES',
-    'PACKAGE CHAPTERS',
-    'SAVE LIBRARY INDEX',
+    'Read file',
+    'Extract archive',
+    'Load pages',
+    'Package chapters',
+    'Save library index',
   ];
 
   int _stepIndex(String? stage) => switch (stage) {
