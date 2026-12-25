@@ -244,7 +244,7 @@ class _LibraryCard extends StatelessWidget {
             ),
             const SizedBox(height: 9),
             Text(entry.title, maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w650, height: 1.2)),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600, height: 1.2)),
           ],
         ),
       ),
