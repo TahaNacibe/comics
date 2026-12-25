@@ -36,6 +36,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
   List<ArchiveFile> _pages = const [];
   int _pageCount = 0;
   int _currentPage = 0;
+  int _lastPreloadCenter = -1;
   double _zoom = 1;
   Future<void> _pendingSave = Future<void>.value();
 
@@ -88,7 +89,8 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
   }
 
   void _preloadNearbyPages(int centerIndex) {
-    if (!mounted || _pages.isEmpty) return;
+    if (!mounted || _pages.isEmpty || _lastPreloadCenter == centerIndex) return;
+    _lastPreloadCenter = centerIndex;
     final start = (centerIndex - 2).clamp(0, _pageCount - 1);
     final end = (centerIndex + 2).clamp(0, _pageCount - 1);
 
