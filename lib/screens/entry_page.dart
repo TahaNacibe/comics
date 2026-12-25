@@ -105,7 +105,7 @@ class _EntryPageState extends State<EntryPage> {
                       (context, index) {
                         final chapter = _chapters[index];
                         return _ChapterCard(
-                          key: ValueKey('\${chapter.path}-$_progressRevision'),
+                          key: ValueKey('${chapter.path}-$_progressRevision'),
                           entry: widget.entry,
                           chapter: chapter,
                           onTap: () => _openChapter(chapter),
@@ -240,7 +240,7 @@ class _ChapterCardState extends State<_ChapterCard> {
                               Text(
                                 progress.completed
                                     ? 'Done'
-                                    : '\${progress.pageIndex + 1}/\${widget.chapter.pagesCount}',
+                                    : '${progress.pageIndex + 1}/${widget.chapter.pagesCount}',
                                 style: const TextStyle(
                                   color: Colors.white,
                                   fontSize: 10,
@@ -272,7 +272,7 @@ class _ChapterCardState extends State<_ChapterCard> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    '\${widget.chapter.pagesCount} pages',
+                    '${widget.chapter.pagesCount} pages',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
