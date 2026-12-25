@@ -36,6 +36,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
   List<ArchiveFile> _pages = const [];
   int _pageCount = 0;
   int _currentPage = 0;
+  int _lastPreloadCenter = -1;
   double _zoom = 1;
   Future<void> _pendingSave = Future<void>.value();
 
@@ -82,7 +83,25 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
     _pageController = PageController(initialPage: _currentPage);
   }
 
+  Uint8List _pageBytesAt(int index) {
+    final content = _pages[index].content;
+    return content is Uint8List ? content : Uint8List.fromList(content as List<int>);
+  }
+
+  void _preloadNearbyPages(int centerIndex) {
+    if (!mounted || _pages.isEmpty || _lastPreloadCenter == centerIndex) return;
+    _lastPreloadCenter = centerIndex;
+    final start = (centerIndex - 2).clamp(0, _pageCount - 1);
+    final end = (centerIndex + 2).clamp(0, _pageCount - 1);
+
+    for (var index = start; index <= end; index++) {
+      if (index == centerIndex) continue;
+      precacheImage(MemoryImage(_pageBytesAt(index)), context).catchError((_) {});
+    }
+  }
+
   void _onPageChanged(int pageIndex) {
+    _preloadNearbyPages(pageIndex);
     setState(() {
       _currentPage = pageIndex;
       _zoom = 1;
@@ -221,6 +240,10 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
           );
         }
 
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _preloadNearbyPages(_currentPage);
+        });
+
         return Stack(
           children: [
             PageView.builder(
@@ -234,7 +257,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
               onPageChanged: _onPageChanged,
               itemBuilder: (context, index) => _ChapterPage(
                 key: ValueKey('${widget.chapter.path}-$index'),
-                bytes: _pages[index].content as List<int>,
+                bytes: _pageBytesAt(index),
                 zoomRequest: _zoomRequest,
                 resetZoomSignal: _resetZoomSignal,
                 onZoomChanged: (scale) {
