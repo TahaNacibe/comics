@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-/// Shows a transparent modal sheet containing a spaced, rounded surface.
 Future<T?> showFloatingBottomSheet<T>({
   required BuildContext context,
   required WidgetBuilder builder,
@@ -14,40 +13,51 @@ Future<T?> showFloatingBottomSheet<T>({
   enableDrag: enableDrag,
   elevation: 0,
   backgroundColor: Colors.transparent,
+  barrierColor: Colors.black.withValues(alpha: 0.58),
   builder: (context) => FloatingBottomSheet(child: builder(context)),
 );
 
-/// Shared surface used by import, folder selection, and confirmation sheets.
 class FloatingBottomSheet extends StatelessWidget {
   final Widget child;
-
   const FloatingBottomSheet({super.key, required this.child});
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final size = MediaQuery.sizeOf(context);
-    final minHeight = size.height * 0.46;
-    final maxHeight = size.height * 0.84;
+    final colors = Theme.of(context).colorScheme;
+    final maxHeight = MediaQuery.sizeOf(context).height * 0.86;
 
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            minHeight: minHeight,
-            maxHeight: maxHeight,
-          ),
-          child: Material(
-            color: theme.colorScheme.surface,
-            elevation: 0,
-            shadowColor: Colors.transparent,
-            clipBehavior: Clip.antiAlias,
-            borderRadius: BorderRadius.circular(18),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-              child: child,
+        padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: maxHeight),
+            child: Material(
+              color: colors.surfaceContainerLow,
+              clipBehavior: Clip.antiAlias,
+              borderRadius: BorderRadius.circular(24),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 34,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: colors.outlineVariant,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Flexible(child: child),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -56,7 +66,93 @@ class FloatingBottomSheet extends StatelessWidget {
   }
 }
 
-/// A reusable yes/no prompt shown inside the floating sheet surface.
+class SheetHeading extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  const SheetHeading({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w650, letterSpacing: -0.35)),
+            if (subtitle != null) ...[
+              const SizedBox(height: 4),
+              Text(subtitle!, style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant)),
+            ],
+          ],
+        ),
+      ),
+      if (trailing != null) trailing!,
+    ],
+  );
+}
+
+class SheetInfoCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  const SheetInfoCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.all(13),
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHighest.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: colors.outlineVariant.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: colors.onPrimaryContainer, size: 19),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(title, style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600)),
+                if (subtitle != null) ...[
+                  const SizedBox(height: 3),
+                  Text(subtitle!, style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: colors.onSurfaceVariant)),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class ConfirmActionSheet extends StatelessWidget {
   final String title;
   final String message;
@@ -74,52 +170,60 @@ class ConfirmActionSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final destructive = confirmLabel.toLowerCase().contains('delete');
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
-          child: Container(
-            width: 30,
-            height: 3,
-            decoration: BoxDecoration(
-              color: colors.outlineVariant,
-              borderRadius: BorderRadius.circular(8),
+        Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: destructive
+                    ? colors.errorContainer
+                    : colors.primaryContainer,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(
+                icon,
+                color: destructive ? colors.onErrorContainer : colors.onPrimaryContainer,
+                size: 20,
+              ),
             ),
-          ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(title, style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w650)),
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        Icon(icon, size: 26, color: colors.primary),
-        const SizedBox(height: 8),
-        Text(
-          title,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          message,
-          style: Theme.of(context).textTheme.bodyMedium,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 14),
+        Text(message, style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+          color: colors.onSurfaceVariant, height: 1.4)),
+        const SizedBox(height: 20),
         FilledButton(
+          style: destructive
+              ? FilledButton.styleFrom(
+                  backgroundColor: colors.error,
+                  foregroundColor: colors.onError,
+                )
+              : null,
           onPressed: () => Navigator.pop(context, true),
           child: Text(confirmLabel),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 4),
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('CANCEL'),
+          child: const Text('Cancel'),
         ),
       ],
     );
   }
 }
 
-/// Displays an operation error and optional technical details in a sheet.
 class ErrorDetailsSheet extends StatelessWidget {
   final String error;
   final String? details;
@@ -127,59 +231,61 @@ class ErrorDetailsSheet extends StatelessWidget {
   const ErrorDetailsSheet({super.key, required this.error, this.details});
 
   @override
-  Widget build(BuildContext context) => Column(
-    mainAxisSize: MainAxisSize.min,
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      Row(
-        children: [
-          Icon(
-            LucideIcons.circleAlert,
-            size: 20,
-            color: Theme.of(context).colorScheme.error,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'ERROR',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-          ),
-          IconButton(
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SheetHeading(
+          title: 'Something went wrong',
+          subtitle: 'The operation could not be completed.',
+          trailing: IconButton(
+            tooltip: 'Close',
             visualDensity: VisualDensity.compact,
             onPressed: () => Navigator.pop(context),
-            icon: const Icon(LucideIcons.x, size: 18),
+            icon: const Icon(LucideIcons.x, size: 19),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(13),
+          decoration: BoxDecoration(
+            color: colors.errorContainer.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(LucideIcons.circleAlert, color: colors.error, size: 19),
+              const SizedBox(width: 10),
+              Expanded(child: SelectableText(error)),
+            ],
+          ),
+        ),
+        if (details != null && details!.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 10),
+            childrenPadding: const EdgeInsets.fromLTRB(10, 0, 10, 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            title: const Text('Technical details'),
+            children: [
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SelectableText(details!, style: Theme.of(context).textTheme.bodySmall),
+              ),
+            ],
           ),
         ],
-      ),
-      SelectableText(error),
-      if (details != null && details!.isNotEmpty) ...[
-        const SizedBox(height: 8),
-        ExpansionTile(
-          tilePadding: EdgeInsets.zero,
-          childrenPadding: EdgeInsets.zero,
-          title: const Text('DETAILS'),
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: SelectableText(
-                details!,
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
-            ),
-          ],
-        ),
+        const SizedBox(height: 18),
+        FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
       ],
-      const SizedBox(height: 10),
-      FilledButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('CLOSE'),
-      ),
-    ],
-  );
+    );
+  }
 }
 
-/// Opens the common error sheet for a failed app operation.
 Future<void> showAppErrorSheet(
   BuildContext context,
   String error, {
@@ -187,7 +293,6 @@ Future<void> showAppErrorSheet(
 }) async {
   await showFloatingBottomSheet<void>(
     context: context,
-    builder: (_) =>
-        ErrorDetailsSheet(error: error, details: details?.toString()),
+    builder: (_) => ErrorDetailsSheet(error: error, details: details?.toString()),
   );
 }
