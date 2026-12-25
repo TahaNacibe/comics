@@ -151,7 +151,7 @@ class _ChapterTileState extends State<_ChapterTile> {
           const SizedBox(width: 13),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(chapterTitle(widget.chapter.path), maxLines: 2, overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w650)),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 6),
             FutureBuilder<ResponseBlock>(
               future: _progress,
