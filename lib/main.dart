@@ -8,72 +8,68 @@ class MyApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const ink = Color(0xFF202124);
-    const paper = Color(0xFFF7F7F5);
-    const accent = Color(0xFF6558D3);
+    const background = Color(0xFF101114);
+    const surface = Color(0xFF1B1D22);
+    const accent = Color(0xFFB7A7FF);
 
     return MaterialApp(
       title: 'Luna Comics',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        brightness: Brightness.light,
-        scaffoldBackgroundColor: paper,
+        brightness: Brightness.dark,
+        scaffoldBackgroundColor: background,
         colorScheme: ColorScheme.fromSeed(
           seedColor: accent,
-          brightness: Brightness.light,
-          surface: paper,
+          brightness: Brightness.dark,
+          surface: surface,
         ),
-        visualDensity: VisualDensity.standard,
-        iconTheme: const IconThemeData(size: 20, color: ink),
         appBarTheme: const AppBarTheme(
-          backgroundColor: paper,
-          foregroundColor: ink,
+          backgroundColor: background,
+          foregroundColor: Color(0xFFF1F0F5),
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
-          toolbarHeight: 64,
+          toolbarHeight: 58,
           titleTextStyle: TextStyle(
-            color: ink,
+            color: Color(0xFFF1F0F5),
             fontSize: 20,
-            fontWeight: FontWeight.w700,
-            letterSpacing: -0.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.35,
           ),
         ),
         cardTheme: CardThemeData(
-          color: Colors.white,
+          color: surface,
           elevation: 0,
           margin: EdgeInsets.zero,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFECECE9)),
-          ),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         ),
         floatingActionButtonTheme: const FloatingActionButtonThemeData(
-          elevation: 2,
-          focusElevation: 2,
-          hoverElevation: 2,
-          highlightElevation: 1,
           backgroundColor: accent,
-          foregroundColor: Colors.white,
+          foregroundColor: Color(0xFF211A35),
+          elevation: 2,
         ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: surface,
+          hintStyle: const TextStyle(color: Color(0xFF92939B)),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: accent, width: 1),
+          ),
+        ),
+        dividerColor: Colors.white10,
         bottomSheetTheme: const BottomSheetThemeData(elevation: 0),
         dialogTheme: const DialogThemeData(elevation: 0),
-        filledButtonTheme: FilledButtonThemeData(
-          style: FilledButton.styleFrom(
-            elevation: 0,
-            minimumSize: const Size(0, 46),
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
-          ),
-        ),
-        textButtonTheme: TextButtonThemeData(
-          style: TextButton.styleFrom(
-            minimumSize: const Size(0, 42),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-          ),
-        ),
       ),
       home: const HomePage(),
     );
