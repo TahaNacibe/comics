@@ -3,7 +3,6 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:luna_comics/services/file_manager.dart';
 import 'package:luna_comics/widgets/floating_bottom_sheet.dart';
 
-/// Shows the configured app-library folder and opens the platform folder picker.
 class FolderSelectionSheet extends StatefulWidget {
   const FolderSelectionSheet({super.key});
 
@@ -23,10 +22,7 @@ class _FolderSelectionSheetState extends State<FolderSelectionSheet> {
   }
 
   Future<void> _selectFolder() async {
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+    setState(() { _busy = true; _error = null; });
     final result = await userSelectDirectory();
     if (!mounted) return;
     if (result.success) {
@@ -34,13 +30,11 @@ class _FolderSelectionSheetState extends State<FolderSelectionSheet> {
       return;
     }
     if (result.error.isNotEmpty) {
-      await showAppErrorSheet(context, result.error, details: result.paylaod);
-      if (!mounted) return;
+      setState(() => _error = result.error);
+    } else {
+      setState(() => _busy = false);
     }
-    setState(() {
-      _busy = false;
-      if (result.error.isNotEmpty) _error = result.error;
-    });
+    if (result.error.isNotEmpty) setState(() => _busy = false);
   }
 
   @override
@@ -48,38 +42,45 @@ class _FolderSelectionSheetState extends State<FolderSelectionSheet> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Text(
-        'LIBRARY FOLDER',
-        style: Theme.of(
-          context,
-        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+      SheetHeading(
+        title: 'Library location',
+        subtitle: 'Choose where your comic archives are stored.',
+        trailing: IconButton(
+          tooltip: 'Close',
+          onPressed: _busy ? null : () => Navigator.pop(context, false),
+          icon: const Icon(LucideIcons.x, size: 19),
+        ),
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 18),
       FutureBuilder<String>(
         future: _rootPath,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
-            return const Text('COULD NOT LOAD THE CURRENT LIBRARY FOLDER.');
+            return const SheetInfoCard(
+              icon: LucideIcons.folderX,
+              title: 'Location unavailable',
+              subtitle: 'The current library folder could not be read.',
+            );
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const LinearProgressIndicator();
           }
           return Container(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(13),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(16),
+              color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35)),
             ),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(LucideIcons.folder, size: 18),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: SelectableText(
-                    snapshot.data!,
-                    style: Theme.of(context).textTheme.bodySmall,
-                  ),
-                ),
+                const Icon(LucideIcons.folder, size: 19),
+                const SizedBox(width: 10),
+                Expanded(child: SelectableText(
+                  snapshot.data!,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(height: 1.4),
+                )),
               ],
             ),
           );
@@ -87,34 +88,27 @@ class _FolderSelectionSheetState extends State<FolderSelectionSheet> {
       ),
       if (_error != null) ...[
         const SizedBox(height: 12),
-        Text(
-          _error!,
-          style: TextStyle(color: Theme.of(context).colorScheme.error),
-        ),
+        Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
       ],
-      const SizedBox(height: 12),
+      const SizedBox(height: 18),
       FilledButton.icon(
         onPressed: _busy ? null : _selectFolder,
         icon: _busy
-            ? const SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(LucideIcons.folderUp, size: 18),
-        label: const Text('CHOOSE FOLDER'),
+            ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(LucideIcons.folderOpen, size: 18),
+        label: Text(_busy ? 'Opening folder picker…' : 'Choose folder'),
       ),
+      const SizedBox(height: 4),
       TextButton(
         onPressed: _busy ? null : () => Navigator.pop(context, false),
-        child: const Text('CLOSE'),
+        child: const Text('Cancel'),
       ),
     ],
   );
 }
 
-/// Opens the library-folder selector inside a floating bottom sheet.
 Future<bool?> showFolderSelectionSheet(BuildContext context) =>
     showFloatingBottomSheet<bool>(
       context: context,
-      builder: (context) => const FolderSelectionSheet(),
+      builder: (_) => const FolderSelectionSheet(),
     );
