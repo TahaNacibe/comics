@@ -27,8 +27,8 @@ class _HomePageState extends State<HomePage> {
   List<LiberaryEntry> get _visibleEntries => _entries.where((entry) {
     final matchesQuery = entry.title.toLowerCase().contains(_query.trim().toLowerCase());
     if (!matchesQuery || _selectedCategoryId == null) return matchesQuery;
-    final category = _categories.where((item) => item.id == _selectedCategoryId).firstOrNull;
-    return category?.entryPaths.contains(entry.path) ?? false;
+    final matches = _categories.where((item) => item.id == _selectedCategoryId);
+    return matches.isNotEmpty && matches.first.entryPaths.contains(entry.path);
   }).toList(growable: false);
 
   @override
