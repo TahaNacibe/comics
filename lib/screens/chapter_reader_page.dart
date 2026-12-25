@@ -24,6 +24,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
   late final Future<void> _initialization;
   PageController? _pageController;
   final ValueNotifier<double> _zoomRequest = ValueNotifier<double>(1);
+  final ValueNotifier<int> _resetZoomSignal = ValueNotifier<int>(0);
   int _currentPage = 0;
   double _zoom = 1;
   Future<void> _pendingSave = Future<void>.value();
@@ -38,6 +39,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
   void dispose() {
     _pageController?.dispose();
     _zoomRequest.dispose();
+    _resetZoomSignal.dispose();
     super.dispose();
   }
 
@@ -64,6 +66,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
       _zoom = 1;
     });
     _zoomRequest.value = 1;
+    _resetZoomSignal.value++;
     _pendingSave = _pendingSave.then((_) async {
       final result = pageIndex == widget.chapter.pagesCount - 1
         ? await markChapterCompleted(widget.entry, widget.chapter)
@@ -88,7 +91,11 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
     _zoomRequest.value = next;
   }
 
-  void _resetZoom() => _setZoom(1);
+  void _resetZoom() {
+    setState(() => _zoom = 1);
+    _zoomRequest.value = 1;
+    _resetZoomSignal.value++;
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -132,6 +139,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
             chapter: widget.chapter,
             pageIndex: index,
             zoomRequest: _zoomRequest,
+            resetZoomSignal: _resetZoomSignal,
             onZoomChanged: (scale) {
               if (mounted && (scale - _zoom).abs() > 0.04) setState(() => _zoom = scale);
             },
@@ -150,7 +158,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
           Expanded(child: Slider(
             value: (_currentPage + 1).toDouble(),
             min: 1,
-            max: widget.chapter.pagesCount.toDouble().clamp(1, double.infinity),
+            max: widget.chapter.pagesCount.toDouble().clamp(1.0, double.infinity).toDouble(),
             divisions: widget.chapter.pagesCount > 1 ? widget.chapter.pagesCount - 1 : null,
             activeColor: const Color(0xFFB7A7FF),
             inactiveColor: Colors.white24,
@@ -174,6 +182,7 @@ class _ChapterPage extends StatefulWidget {
   final Chapter chapter;
   final int pageIndex;
   final ValueNotifier<double> zoomRequest;
+  final ValueNotifier<int> resetZoomSignal;
   final ValueChanged<double> onZoomChanged;
   final VoidCallback onDoubleTap;
 
@@ -182,6 +191,7 @@ class _ChapterPage extends StatefulWidget {
     required this.chapter,
     required this.pageIndex,
     required this.zoomRequest,
+    required this.resetZoomSignal,
     required this.onZoomChanged,
     required this.onDoubleTap,
   });
@@ -199,7 +209,11 @@ class _ChapterPageState extends State<_ChapterPage> {
     super.initState();
     _transformController = TransformationController();
     widget.zoomRequest.addListener(_applyRequestedZoom);
+    widget.resetZoomSignal.addListener(_resetToFit);
     _page = _loadPage();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.zoomRequest.value != 1) _applyRequestedZoom();
+    });
   }
 
   @override
@@ -209,6 +223,10 @@ class _ChapterPageState extends State<_ChapterPage> {
       oldWidget.zoomRequest.removeListener(_applyRequestedZoom);
       widget.zoomRequest.addListener(_applyRequestedZoom);
     }
+    if (oldWidget.resetZoomSignal != widget.resetZoomSignal) {
+      oldWidget.resetZoomSignal.removeListener(_resetToFit);
+      widget.resetZoomSignal.addListener(_resetToFit);
+    }
     if (oldWidget.chapter.path != widget.chapter.path || oldWidget.pageIndex != widget.pageIndex) {
       _page = _loadPage();
     }
@@ -217,8 +235,14 @@ class _ChapterPageState extends State<_ChapterPage> {
   @override
   void dispose() {
     widget.zoomRequest.removeListener(_applyRequestedZoom);
+    widget.resetZoomSignal.removeListener(_resetToFit);
     _transformController.dispose();
     super.dispose();
+  }
+
+  void _resetToFit() {
+    _transformController.value = Matrix4.identity();
+    widget.onZoomChanged(1);
   }
 
   void _applyRequestedZoom() {
