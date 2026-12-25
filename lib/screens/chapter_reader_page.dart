@@ -228,7 +228,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
               onPageChanged: _onPageChanged,
               itemBuilder: (context, index) => _ChapterPage(
                 key: ValueKey('${widget.chapter.path}-$index'),
-                bytes: _pages[index],
+                bytes: _pages[index].content as List<int>,
                 zoomRequest: _zoomRequest,
                 resetZoomSignal: _resetZoomSignal,
                 onZoomChanged: (scale) {
