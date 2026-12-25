@@ -22,7 +22,7 @@ class ChapterReaderPage extends StatefulWidget {
 
 class _ChapterReaderPageState extends State<ChapterReaderPage> {
   late final Future<void> _initialization;
-  final PageController _pageController = PageController();
+  PageController? _pageController;
   final ValueNotifier<double> _zoomRequest = ValueNotifier<double>(1);
   int _currentPage = 0;
   double _zoom = 1;
@@ -36,7 +36,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
 
   @override
   void dispose() {
-    _pageController.dispose();
+    _pageController?.dispose();
     _zoomRequest.dispose();
     super.dispose();
   }
@@ -51,7 +51,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
       final pageIndex = widget.chapter.pagesCount == 0 ? 0 :
         (progress?.pageIndex ?? 0).clamp(0, widget.chapter.pagesCount - 1).toInt();
       _currentPage = pageIndex;
-      if (_pageController.hasClients) _pageController.jumpToPage(pageIndex);
+      _pageController = PageController(initialPage: pageIndex);
     } catch (error) {
       if (mounted) await showAppErrorSheet(context, 'Could not open chapter.', details: error);
       rethrow;
@@ -79,7 +79,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
   void _movePage(int offset) {
     final target = _currentPage + offset;
     if (target < 0 || target >= widget.chapter.pagesCount) return;
-    _pageController.animateToPage(target, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
+    _pageController?.animateToPage(target, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
   }
 
   void _setZoom(double value) {
@@ -154,7 +154,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
             divisions: widget.chapter.pagesCount > 1 ? widget.chapter.pagesCount - 1 : null,
             activeColor: const Color(0xFFB7A7FF),
             inactiveColor: Colors.white24,
-            onChanged: (value) => _pageController.jumpToPage(value.round() - 1),
+            onChanged: (value) => _pageController?.jumpToPage(value.round() - 1),
           )),
           SizedBox(
             width: 48,
