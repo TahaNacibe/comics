@@ -30,6 +30,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
   PageController? _pageController;
   final ValueNotifier<double> _zoomRequest = ValueNotifier<double>(1);
   final ValueNotifier<int> _resetZoomSignal = ValueNotifier<int>(0);
+  List<Uint8List> _pages = const [];
   int _pageCount = 0;
   int _currentPage = 0;
   double _zoom = 1;
@@ -74,8 +75,8 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
           : 'Could not load reading progress.');
     }
 
-    final pages = await _pagesFuture;
-    _pageCount = pages.length;
+    _pages = await _pagesFuture;
+    _pageCount = _pages.length;
     final progress = saved.paylaod as ChapterReadingProgress?;
     _currentPage = _pageCount == 0
         ? 0
@@ -230,7 +231,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
               onPageChanged: _onPageChanged,
               itemBuilder: (context, index) => _ChapterPage(
                 key: ValueKey('${widget.chapter.path}-$index'),
-                bytes: _pagesFuture.then((pages) => pages[index]),
+                bytes: _pages[index],
                 zoomRequest: _zoomRequest,
                 resetZoomSignal: _resetZoomSignal,
                 onZoomChanged: (scale) {
@@ -336,7 +337,7 @@ class _ReaderPageScrubber extends StatelessWidget {
 }
 
 class _ChapterPage extends StatefulWidget {
-  final Future<Uint8List> bytes;
+  final Uint8List bytes;
   final ValueNotifier<double> zoomRequest;
   final ValueNotifier<int> resetZoomSignal;
   final ValueChanged<double> onZoomChanged;
@@ -404,60 +405,38 @@ class _ChapterPageState extends State<_ChapterPage> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
-    future: widget.bytes,
-    builder: (context, snapshot) {
-      if (snapshot.hasError) {
-        return Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Text(
-              'Page could not be decoded.\n${snapshot.error}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.white70),
-            ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      _viewportSize = constraints.biggest;
+      return GestureDetector(
+        onDoubleTap: widget.onDoubleTap,
+        child: InteractiveViewer(
+          transformationController: _transformController,
+          minScale: 1,
+          maxScale: 4,
+          boundaryMargin: const EdgeInsets.all(64),
+          onInteractionUpdate: (_) => widget.onZoomChanged(
+            _transformController.value.getMaxScaleOnAxis(),
           ),
-        );
-      }
-      final bytes = snapshot.data;
-      if (bytes == null) {
-        return const Center(child: CircularProgressIndicator());
-      }
-
-      return LayoutBuilder(
-        builder: (context, constraints) {
-          _viewportSize = constraints.biggest;
-          return GestureDetector(
-            onDoubleTap: widget.onDoubleTap,
-            child: InteractiveViewer(
-              transformationController: _transformController,
-              minScale: 1,
-              maxScale: 4,
-              boundaryMargin: const EdgeInsets.all(64),
-              onInteractionUpdate: (_) => widget.onZoomChanged(
-                _transformController.value.getMaxScaleOnAxis(),
-              ),
-              child: Center(
-                child: Image.memory(
-                  bytes,
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
-                  cacheWidth: (constraints.maxWidth *
-                          MediaQuery.devicePixelRatioOf(context) *
-                          1.5)
-                      .round(),
-                  errorBuilder: (_, _, error) => Center(
-                    child: Text(
-                      'Image could not be displayed.\n$error',
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(color: Colors.white70),
-                    ),
-                  ),
+          child: Center(
+            child: Image.memory(
+              widget.bytes,
+              fit: BoxFit.contain,
+              gaplessPlayback: true,
+              cacheWidth: (constraints.maxWidth *
+                      MediaQuery.devicePixelRatioOf(context) *
+                      1.5)
+                  .round(),
+              errorBuilder: (_, _, error) => Center(
+                child: Text(
+                  'Image could not be displayed.\\n$error',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70),
                 ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       );
     },
   );
