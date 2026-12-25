@@ -92,7 +92,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
           ? decoded.error
           : decoded.message.isNotEmpty
           ? decoded.message
-          : 'COULD NOT READ ARCHIVE.';
+          : 'Could not read archive.';
       setState(() {
         _busy = false;
         _loading = false;
@@ -143,12 +143,12 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
       _pageCount = pageCount;
       _busy = false;
       _loading = false;
-      _error = pageCount == 0 ? 'NO READABLE IMAGE PAGES WERE FOUND.' : null;
+      _error = pageCount == 0 ? 'No readable image pages were found.' : null;
     });
     if (pageCount == 0) {
       await showAppErrorSheet(
         context,
-        'NO READABLE IMAGE PAGES WERE FOUND.',
+        'No readable image pages were found.',
         details: file.name,
       );
     }
@@ -193,7 +193,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
               ? result.error
               : result.message.isNotEmpty
               ? result.message
-              : 'IMPORT FAILED.',
+              : 'Import to library FAILED.',
           result.paylaod,
         );
         return;
@@ -211,7 +211,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
       });
     } catch (error, stackTrace) {
       await _reportImportFailure(
-        'LIBRARY IMPORT FAILED.',
+        'LIBRARY Import to library FAILED.',
         '$error\n$stackTrace',
       );
     }
@@ -241,24 +241,20 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
-      Row(
-        children: [
-          Expanded(
-            child: Text(
-              _complete ? 'IMPORT COMPLETE' : 'ADD TO LIBRARY',
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
-            ),
-          ),
-          if (!_busy)
-            IconButton(
-              tooltip: 'Close',
-              onPressed: () => Navigator.pop(context, _complete),
-              icon: const Icon(LucideIcons.x, size: 18),
-            ),
-        ],
+      SheetHeading(
+        title: _complete ? 'Import complete' : 'Add to library',
+        subtitle: _complete
+            ? 'Your comics have been added.'
+            : 'Choose an archive and review its chapters.',
+        trailing: !_busy
+            ? IconButton(
+                tooltip: 'Close',
+                onPressed: () => Navigator.pop(context, _complete),
+                icon: const Icon(LucideIcons.x, size: 19),
+              )
+            : null,
       ),
+      const SizedBox(height: 14),
       Flexible(
         child: SingleChildScrollView(
           child: _complete ? _buildComplete() : _buildCurrentStage(),
@@ -285,17 +281,16 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 8),
-      const Icon(LucideIcons.archive, size: 28),
-      const SizedBox(height: 8),
-      const Text(
-        'CHOOSE A COMIC ARCHIVE TO PREVIEW ITS CHAPTERS BEFORE IMPORTING.',
-        textAlign: TextAlign.center,
+      const SheetInfoCard(
+        icon: LucideIcons.archive,
+        title: 'Import a comic archive',
+        subtitle: 'CBZ, CBR, ZIP, or TAR files are supported.',
       ),
-      const SizedBox(height: 14),
+      const SizedBox(height: 16),
       FilledButton.icon(
         onPressed: _busy ? null : _selectArchive,
         icon: const Icon(LucideIcons.folderOpen, size: 18),
-        label: const Text('SELECT ARCHIVE'),
+        label: const Text('Choose archive'),
       ),
       if (_error != null) ...[
         const SizedBox(height: 12),
@@ -313,16 +308,15 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 8),
-      ListTile(
-        contentPadding: EdgeInsets.zero,
-        leading: const Icon(LucideIcons.archive, size: 19),
-        title: Text(p.basenameWithoutExtension(_file!.name)),
-        subtitle: Text('$_pageCount PAGES'),
+      SheetInfoCard(
+        icon: LucideIcons.fileArchive,
+        title: p.basenameWithoutExtension(_file!.name),
+        subtitle: '$_pageCount pages · ${_chapterNames.length} chapters',
       ),
       const Divider(),
       Text(
-        '${_chapterNames.length} CHAPTER${_chapterNames.length == 1 ? '' : 'S'} FOUND',
-        style: Theme.of(context).textTheme.labelLarge,
+        '${_chapterNames.length} chapters found',
+        style: Theme.of(context).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w600),
       ),
       const SizedBox(height: 6),
       ..._chapterNames
@@ -332,7 +326,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Row(
                 children: [
-                  const Icon(LucideIcons.bookOpen, size: 16),
+                  Icon(LucideIcons.bookOpen, size: 16, color: Theme.of(context).colorScheme.onSurfaceVariant),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -346,17 +340,17 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
             ),
           ),
       if (_chapterNames.length > 6)
-        Text('AND ${_chapterNames.length - 6} MORE'),
+        Text('And ${_chapterNames.length - 6} more', style: Theme.of(context).textTheme.bodySmall),
       const SizedBox(height: 10),
       Text(
-        'PAGES WILL BE STORED IN CBZ CHAPTER FILES IN THE APP LIBRARY.',
-        style: Theme.of(context).textTheme.bodySmall,
+        'Pages are stored locally as CBZ chapter files.',
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant),
       ),
       const SizedBox(height: 12),
-      FilledButton(onPressed: _startImport, child: const Text('IMPORT')),
+      FilledButton(onPressed: _startImport, child: const Text('Import to library')),
       TextButton(
         onPressed: _selectArchive,
-        child: const Text('CHOOSE A DIFFERENT ARCHIVE'),
+        child: const Text('Choose a different archive'),
       ),
     ],
   );
@@ -370,17 +364,17 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
   );
 
   static const _importSteps = [
-    'READ FILE',
-    'EXTRACT ARCHIVE',
-    'LOAD PAGES',
-    'PACKAGE CHAPTERS',
-    'SAVE LIBRARY INDEX',
+    'Read file',
+    'Extract archive',
+    'Load pages',
+    'Package chapters',
+    'Save library index',
   ];
 
   int _stepIndex(String? stage) => switch (stage) {
     'EXTRACTING' => 1,
     'LOADING' => 2,
-    'PREPARING IMPORT' || 'PROCESSING PAGES' => 3,
+    'PREPARING Import to library' || 'PROCESSING PAGES' => 3,
     'SAVING INDEX' => 4,
     'COMPLETE' => 5,
     _ => 0,
@@ -529,7 +523,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
             _error = null;
           });
         },
-        child: const Text('SELECT ANOTHER ARCHIVE'),
+        child: const Text('Choose another archive'),
       ),
     ],
   );
@@ -549,13 +543,13 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
             color: Theme.of(context).colorScheme.primary,
           ),
           const SizedBox(width: 8),
-          const Flexible(child: Text('YOUR ENTRY HAS BEEN SAVED TO THE LIBRARY.')),
+          const Flexible(child: Text('Your series is ready in the library.')),
         ],
       ),
       const SizedBox(height: 18),
       FilledButton(
         onPressed: () => Navigator.pop(context, true),
-        child: const Text('DONE'),
+        child: const Text('Done'),
       ),
     ],
   );
