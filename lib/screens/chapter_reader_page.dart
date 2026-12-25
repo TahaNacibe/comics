@@ -22,11 +22,11 @@ class ChapterReaderPage extends StatefulWidget {
 
 class _ChapterReaderPageState extends State<ChapterReaderPage> {
   late final Future<void> _initialization;
-  final TransformationController _zoomController = TransformationController();
-  PageController? _pageController;
+  final PageController _pageController = PageController();
+  final ValueNotifier<double> _zoomRequest = ValueNotifier<double>(1);
   int _currentPage = 0;
-  Future<void> _pendingSave = Future<void>.value();
   double _zoom = 1;
+  Future<void> _pendingSave = Future<void>.value();
 
   @override
   void initState() {
@@ -36,8 +36,8 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
 
   @override
   void dispose() {
-    _pageController?.dispose();
-    _zoomController.dispose();
+    _pageController.dispose();
+    _zoomRequest.dispose();
     super.dispose();
   }
 
@@ -51,7 +51,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
       final pageIndex = widget.chapter.pagesCount == 0 ? 0 :
         (progress?.pageIndex ?? 0).clamp(0, widget.chapter.pagesCount - 1).toInt();
       _currentPage = pageIndex;
-      _pageController = PageController(initialPage: pageIndex);
+      if (_pageController.hasClients) _pageController.jumpToPage(pageIndex);
     } catch (error) {
       if (mounted) await showAppErrorSheet(context, 'Could not open chapter.', details: error);
       rethrow;
@@ -59,8 +59,11 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
   }
 
   void _onPageChanged(int pageIndex) {
-    setState(() => _currentPage = pageIndex);
-    _resetZoom();
+    setState(() {
+      _currentPage = pageIndex;
+      _zoom = 1;
+    });
+    _zoomRequest.value = 1;
     _pendingSave = _pendingSave.then((_) async {
       final result = pageIndex == widget.chapter.pagesCount - 1
         ? await markChapterCompleted(widget.entry, widget.chapter)
@@ -76,37 +79,39 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
   void _movePage(int offset) {
     final target = _currentPage + offset;
     if (target < 0 || target >= widget.chapter.pagesCount) return;
-    _pageController?.animateToPage(target, duration: const Duration(milliseconds: 220), curve: Curves.easeOut);
+    _pageController.animateToPage(target, duration: const Duration(milliseconds: 200), curve: Curves.easeOut);
   }
 
   void _setZoom(double value) {
     final next = value.clamp(1.0, 4.0).toDouble();
     setState(() => _zoom = next);
-    _zoomController.value = Matrix4.identity()..scale(next);
+    _zoomRequest.value = next;
   }
 
-  void _resetZoom() {
-    _zoomController.value = Matrix4.identity();
-    if (mounted && _zoom != 1) setState(() => _zoom = 1);
-  }
+  void _resetZoom() => _setZoom(1);
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFF101012),
+    backgroundColor: Colors.black,
     appBar: AppBar(
+      backgroundColor: Colors.black,
+      foregroundColor: Colors.white,
       title: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(chapterTitle(widget.chapter.path), maxLines: 1, overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600)),
+          style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w500)),
         Text('PAGE ${_currentPage + 1} OF ${widget.chapter.pagesCount}',
-          style: const TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 1)),
+          style: const TextStyle(color: Colors.white54, fontSize: 10, letterSpacing: 0.8)),
       ]),
-      backgroundColor: const Color(0xFF101012),
-      foregroundColor: Colors.white,
       actions: [
-        IconButton(tooltip: 'Zoom out', onPressed: () => _setZoom(_zoom - 0.25), icon: const Icon(LucideIcons.zoomOut, size: 19)),
-        IconButton(tooltip: 'Reset zoom', onPressed: _resetZoom, icon: const Icon(LucideIcons.maximize, size: 18)),
-        IconButton(tooltip: 'Zoom in', onPressed: () => _setZoom(_zoom + 0.25), icon: const Icon(LucideIcons.zoomIn, size: 19)),
-        const SizedBox(width: 4),
+        IconButton(tooltip: 'Zoom out', onPressed: () => _setZoom(_zoom - 0.25),
+          icon: const Icon(LucideIcons.minus, size: 19)),
+        Center(child: Text('${(_zoom * 100).round()}%',
+          style: const TextStyle(color: Colors.white70, fontSize: 11))),
+        IconButton(tooltip: 'Zoom in', onPressed: () => _setZoom(_zoom + 0.25),
+          icon: const Icon(LucideIcons.plus, size: 19)),
+        IconButton(tooltip: 'Fit to screen', onPressed: _resetZoom,
+          icon: const Icon(LucideIcons.maximize, size: 18)),
+        const SizedBox(width: 3),
       ],
     ),
     body: FutureBuilder<void>(
@@ -123,10 +128,14 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
           itemCount: widget.chapter.pagesCount,
           onPageChanged: _onPageChanged,
           itemBuilder: (context, index) => _ChapterPage(
+            key: ValueKey('${widget.chapter.path}-$index'),
             chapter: widget.chapter,
             pageIndex: index,
-            controller: _zoomController,
-            onDoubleTap: () => _setZoom(_zoom > 1 ? 1 : 2),
+            zoomRequest: _zoomRequest,
+            onZoomChanged: (scale) {
+              if (mounted && (scale - _zoom).abs() > 0.04) setState(() => _zoom = scale);
+            },
+            onDoubleTap: () => _setZoom(_zoom > 1.05 ? 1 : 2),
           ),
         );
       },
@@ -134,29 +143,28 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
     bottomNavigationBar: widget.chapter.pagesCount == 0 ? null : SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          decoration: BoxDecoration(
-            color: const Color(0xFF252529),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 9),
+        child: Row(children: [
+          IconButton(onPressed: () => _movePage(-1), color: Colors.white70,
+            icon: const Icon(LucideIcons.chevronLeft)),
+          Expanded(child: Slider(
+            value: (_currentPage + 1).toDouble(),
+            min: 1,
+            max: widget.chapter.pagesCount.toDouble().clamp(1, double.infinity),
+            divisions: widget.chapter.pagesCount > 1 ? widget.chapter.pagesCount - 1 : null,
+            activeColor: const Color(0xFFB7A7FF),
+            inactiveColor: Colors.white24,
+            onChanged: (value) => _pageController.jumpToPage(value.round() - 1),
+          )),
+          SizedBox(
+            width: 48,
+            child: Text('${_currentPage + 1}/${widget.chapter.pagesCount}',
+              textAlign: TextAlign.end,
+              style: const TextStyle(color: Colors.white70, fontSize: 11)),
           ),
-          child: Row(children: [
-            IconButton(onPressed: () => _movePage(-1), color: Colors.white,
-              icon: const Icon(LucideIcons.chevronLeft)),
-            Expanded(child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('${_currentPage + 1} / ${widget.chapter.pagesCount}',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 12)),
-              const SizedBox(height: 5),
-              ClipRRect(borderRadius: BorderRadius.circular(8), child: LinearProgressIndicator(
-                value: (_currentPage + 1) / widget.chapter.pagesCount,
-                minHeight: 3, backgroundColor: Colors.white12, color: const Color(0xFFB5A9FF))),
-            ])),
-            IconButton(onPressed: () => _movePage(1), color: Colors.white,
-              icon: const Icon(LucideIcons.chevronRight)),
-          ]),
-        ),
+          IconButton(onPressed: () => _movePage(1), color: Colors.white70,
+            icon: const Icon(LucideIcons.chevronRight)),
+        ]),
       ),
     ),
   );
@@ -165,9 +173,18 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
 class _ChapterPage extends StatefulWidget {
   final Chapter chapter;
   final int pageIndex;
-  final TransformationController controller;
+  final ValueNotifier<double> zoomRequest;
+  final ValueChanged<double> onZoomChanged;
   final VoidCallback onDoubleTap;
-  const _ChapterPage({required this.chapter, required this.pageIndex, required this.controller, required this.onDoubleTap});
+
+  const _ChapterPage({
+    super.key,
+    required this.chapter,
+    required this.pageIndex,
+    required this.zoomRequest,
+    required this.onZoomChanged,
+    required this.onDoubleTap,
+  });
 
   @override
   State<_ChapterPage> createState() => _ChapterPageState();
@@ -175,19 +192,42 @@ class _ChapterPage extends StatefulWidget {
 
 class _ChapterPageState extends State<_ChapterPage> {
   late Future<Uint8List?> _page;
+  late final TransformationController _transformController;
 
   @override
   void initState() {
     super.initState();
+    _transformController = TransformationController();
+    widget.zoomRequest.addListener(_applyRequestedZoom);
     _page = _loadPage();
   }
 
   @override
   void didUpdateWidget(covariant _ChapterPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.zoomRequest != widget.zoomRequest) {
+      oldWidget.zoomRequest.removeListener(_applyRequestedZoom);
+      widget.zoomRequest.addListener(_applyRequestedZoom);
+    }
     if (oldWidget.chapter.path != widget.chapter.path || oldWidget.pageIndex != widget.pageIndex) {
       _page = _loadPage();
     }
+  }
+
+  @override
+  void dispose() {
+    widget.zoomRequest.removeListener(_applyRequestedZoom);
+    _transformController.dispose();
+    super.dispose();
+  }
+
+  void _applyRequestedZoom() {
+    final scale = widget.zoomRequest.value;
+    final size = MediaQuery.sizeOf(context);
+    final offset = (1 - scale) / 2;
+    _transformController.value = Matrix4.identity()
+      ..translate(size.width * offset, size.height * offset)
+      ..scale(scale);
   }
 
   Future<Uint8List?> _loadPage() async {
@@ -212,10 +252,11 @@ class _ChapterPageState extends State<_ChapterPage> {
       return GestureDetector(
         onDoubleTap: widget.onDoubleTap,
         child: InteractiveViewer(
-          transformationController: widget.controller,
+          transformationController: _transformController,
           minScale: 1,
           maxScale: 4,
-          boundaryMargin: const EdgeInsets.all(48),
+          boundaryMargin: const EdgeInsets.all(64),
+          onInteractionUpdate: (_) => widget.onZoomChanged(_transformController.value.getMaxScaleOnAxis()),
           child: Center(child: Image.memory(
             bytes,
             fit: BoxFit.contain,
