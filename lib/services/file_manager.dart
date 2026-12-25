@@ -283,11 +283,18 @@ Future<List<ArchiveFile>> decodeChapterCbz(String cbzPath) async {
   return pages;
 }
 
+Future<Object?> _pageQueue = Future<Object?>.value();
+
 /// Reads one zero-based page from a chapter CBZ.
-Future<ResponseBlock> readChapterPageBytes(
-  Chapter chapter,
-  int pageIndex,
-) async {
+///
+/// Reads run one at a time, because each one loads the whole chapter file.
+Future<ResponseBlock> readChapterPageBytes(Chapter chapter, int pageIndex) {
+  final result = _pageQueue.then((_) => _readChapterPage(chapter, pageIndex));
+  _pageQueue = result;
+  return result;
+}
+
+Future<ResponseBlock> _readChapterPage(Chapter chapter, int pageIndex) async {
   try {
     final pages = await decodeChapterCbz(chapter.path);
     if (pageIndex < 0 || pageIndex >= pages.length) {
@@ -299,7 +306,8 @@ Future<ResponseBlock> readChapterPageBytes(
     return ResponseBlock(
       success: true,
       message: 'CHAPTER PAGE READ FROM CBZ.',
-      paylaod: pages[pageIndex].content,
+      // A copy, so the page does not keep the whole chapter in memory.
+      paylaod: Uint8List.fromList(pages[pageIndex].content),
     );
   } catch (e) {
     return ResponseBlock(

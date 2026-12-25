@@ -5,11 +5,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:luna_comics/core/models/chapter.dart';
 import 'package:luna_comics/core/models/chapter_reading_progress.dart';
 import 'package:luna_comics/core/models/liberary_entry.dart';
+import 'package:luna_comics/helpers/chapter_title.dart';
 import 'package:luna_comics/helpers/resposne_handler.dart';
 import 'package:luna_comics/services/file_manager.dart';
 import 'package:luna_comics/services/progress_manager.dart';
 import 'package:luna_comics/widgets/floating_bottom_sheet.dart';
-import 'package:path/path.dart' as p;
 
 /// Reads CBZ pages and persists the current page as the user advances.
 class ChapterReaderPage extends StatefulWidget {
@@ -117,7 +117,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
     backgroundColor: Colors.black,
     appBar: AppBar(
       title: Text(
-        p.basenameWithoutExtension(widget.chapter.path),
+        chapterTitle(widget.chapter.path),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
       ),
@@ -255,7 +255,18 @@ class _ChapterPageState extends State<_ChapterPage> {
       return InteractiveViewer(
         minScale: 1,
         maxScale: 4,
-        child: Center(child: Image.memory(bytes, fit: BoxFit.contain)),
+        child: Center(
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.contain,
+            // Caps decoded size; some scans are far wider than the screen.
+            cacheWidth:
+                (MediaQuery.sizeOf(context).width *
+                        MediaQuery.devicePixelRatioOf(context) *
+                        1.5)
+                    .round(),
+          ),
+        ),
       );
     },
   );

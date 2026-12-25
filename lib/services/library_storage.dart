@@ -163,11 +163,11 @@ Future<String> writeLibraryStorageFile(
 /// Reads a complete file from local storage or an SAF document.
 Future<Uint8List> readLibraryStorageFile(String path) async {
   if (isSafStoragePath(path)) {
-    final bytes = await _safCall<Uint8List>('readFile', {'path': path});
-    if (bytes == null) {
+    final cached = await _safCall<String>('cacheFile', {'path': path});
+    if (cached == null) {
       throw FileSystemException('COULD NOT READ FILE.', path);
     }
-    return bytes;
+    return File(cached).readAsBytes();
   }
   return File(path).readAsBytes();
 }

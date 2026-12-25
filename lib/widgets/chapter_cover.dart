@@ -57,7 +57,14 @@ class _ChapterCoverState extends State<ChapterCover> {
         builder: (context, snapshot) {
           final bytes = snapshot.data;
           if (bytes != null) {
-            return Image.memory(bytes, fit: BoxFit.cover);
+            return Image.memory(
+              bytes,
+              fit: BoxFit.cover,
+              // Decode near thumbnail size, not at the full page size.
+              cacheWidth:
+                  (widget.width * MediaQuery.devicePixelRatioOf(context) * 2)
+                      .round(),
+            );
           }
           return ColoredBox(
             color: Theme.of(context).colorScheme.surfaceContainerHighest,

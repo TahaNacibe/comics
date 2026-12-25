@@ -5,6 +5,7 @@ import android.provider.DocumentsContract
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.File
 import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
@@ -17,6 +18,10 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 storageExecutor.execute {
                     try {
+                        // A change to the library can make the cached copy stale.
+                        if (call.method in setOf("writeFile", "rename", "delete")) {
+                            readCache().deleteRecursively()
+                        }
                         val value: Any? = when (call.method) {
                             "exists" -> documentMimeType(uri(call.argument("path"))) != null
                             "name" -> documentName(uri(call.argument("path")))
@@ -33,7 +38,7 @@ class MainActivity : FlutterActivity() {
                                 call.argument<String>("name") ?: error("Missing file name."),
                                 call.argument<ByteArray>("bytes") ?: error("Missing file bytes."),
                             )
-                            "readFile" -> readFile(uri(call.argument("path")))
+                            "cacheFile" -> cacheFile(uri(call.argument("path")))
                             "rename" ->
                             rename(
                                 uri(call.argument("path")),
@@ -210,10 +215,21 @@ class MainActivity : FlutterActivity() {
         ).toString()
     }
 
-    private fun readFile(uri: Uri): ByteArray {
+    private fun readCache(): File = File(cacheDir, "library_read")
+
+    // Streams to disk: sending a large file over the channel runs out of memory.
+    private fun cacheFile(uri: Uri): String {
+        val directory = readCache()
+        val target = File(directory, Uri.encode(uri.toString()).hashCode().toString())
+        if (target.exists()) return target.path
+        directory.deleteRecursively()
+        directory.mkdirs()
+        val partial = File(directory, "partial")
         val input = contentResolver.openInputStream(documentUri(uri))
             ?: error("The selected storage provider could not open the file.")
-        return input.use { it.readBytes() }
+        input.use { source -> partial.outputStream().use { source.copyTo(it) } }
+        if (!partial.renameTo(target)) error("Could not cache the file.")
+        return target.path
     }
 
     private fun rename(uri: Uri, name: String): String {

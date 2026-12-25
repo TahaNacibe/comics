@@ -27,6 +27,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
   LibraryImportProgress? _progress;
   StreamSubscription<LibraryImportProgress>? _progressSubscription;
   bool _busy = false;
+  bool _loading = false;
   bool _complete = false;
   bool _failureShown = false;
   int? _failureStepIndex;
@@ -43,6 +44,8 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
     setState(() {
       _busy = true;
       _error = null;
+      _progress = null;
+      _failureStepIndex = null;
     });
 
     final selected = await selectCompressedFile();
@@ -64,7 +67,25 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
     }
 
     final file = selected.paylaod as PlatformFile;
-    final decoded = await unzipTargetItem(file);
+    setState(() {
+      _loading = true;
+      _activeStep = 0;
+    });
+    final decoded = await unzipTargetItem(
+      file,
+      onProgress: (stage, done, total) {
+        if (!mounted) return;
+        setState(() {
+          _activeStep = _stepIndex(stage);
+          _progress = LibraryImportProgress(
+            completedPages: done,
+            totalPages: total,
+            currentChapter: '',
+            stage: stage,
+          );
+        });
+      },
+    );
     if (!mounted) return;
     if (!decoded.success) {
       final error = decoded.error.isNotEmpty
@@ -74,6 +95,10 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
           : 'COULD NOT READ ARCHIVE.';
       setState(() {
         _busy = false;
+        _loading = false;
+        _failureStepIndex = _activeStep;
+        _file = null;
+        _archive = null;
         _error = error;
       });
       await showAppErrorSheet(context, error, details: decoded.paylaod);
@@ -117,6 +142,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
           .toList(growable: false);
       _pageCount = pageCount;
       _busy = false;
+      _loading = false;
       _error = pageCount == 0 ? 'NO READABLE IMAGE PAGES WERE FOUND.' : null;
     });
     if (pageCount == 0) {
@@ -139,7 +165,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
       _progress = null;
       _failureShown = false;
       _failureStepIndex = null;
-      _activeStep = 0;
+      _activeStep = 3;
     });
 
     try {
@@ -242,6 +268,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
   );
 
   Widget _buildCurrentStage() {
+    if (_loading) return _buildProgress();
     if (_busy && _file == null) {
       return const Padding(
         padding: EdgeInsets.symmetric(vertical: 40),
@@ -272,6 +299,8 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
       ),
       if (_error != null) ...[
         const SizedBox(height: 12),
+        if (_failureStepIndex != null)
+          _buildImportSteps(activeStep: _failureStepIndex!, failed: true),
         Text(
           _error!,
           style: TextStyle(color: Theme.of(context).colorScheme.error),
@@ -332,33 +361,28 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
     ],
   );
 
-  Widget _buildProgress() {
-    final progress = _progress;
-    final failed = progress?.stage == 'FAILED';
-    final activeStep = failed ? _activeStep : _stepIndex(progress?.stage);
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const SizedBox(height: 8),
-        _buildImportSteps(activeStep: activeStep, failed: failed),
-        if (activeStep == 1 && !failed) _buildPageProgress(progress),
-        const SizedBox(height: 8),
-      ],
-    );
-  }
+  Widget _buildProgress() => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: _buildImportSteps(
+      activeStep: _activeStep,
+      failed: _progress?.stage == 'FAILED',
+    ),
+  );
 
   static const _importSteps = [
-    'PREPARE ARCHIVE',
+    'READ FILE',
+    'EXTRACT ARCHIVE',
+    'LOAD PAGES',
     'PACKAGE CHAPTERS',
     'SAVE LIBRARY INDEX',
-    'COMPLETE',
   ];
 
   int _stepIndex(String? stage) => switch (stage) {
-    'PROCESSING PAGES' => 1,
-    'SAVING INDEX' => 2,
-    'COMPLETE' => 3,
+    'EXTRACTING' => 1,
+    'LOADING' => 2,
+    'PREPARING IMPORT' || 'PROCESSING PAGES' => 3,
+    'SAVING INDEX' => 4,
+    'COMPLETE' => 5,
     _ => 0,
   };
 
@@ -393,9 +417,22 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
         ? Theme.of(context).colorScheme.error
         : Theme.of(context).colorScheme.outlineVariant;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
+    final total = _progress?.totalPages ?? 0;
+    final value = isDone
+        ? 1.0
+        : !isCurrent
+        ? 0.0
+        : total > 0
+        ? _progress!.fraction
+        : failed
+        ? 0.0
+        : null; // Unknown amount of work: animate.
+    final detail = isCurrent && !failed && total > 0
+        ? '${_progress!.completedPages} / $total'
+              '${_progress!.currentChapter.isEmpty ? '' : '  •  ${_progress!.currentChapter}'}'
+        : null;
+
+    final header = Row(
         children: [
           Container(
             width: 24,
@@ -432,44 +469,31 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
               ),
             ),
           ),
-          if (isCurrent && !failed)
-            Text(
-              'CURRENT',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: color,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+          Text(
+            value == null ? 'WORKING' : '${(value * 100).floor()}%',
+            style: Theme.of(context).textTheme.labelSmall,
+          ),
         ],
-      ),
     );
-  }
 
-  Widget _buildPageProgress(LibraryImportProgress? progress) {
-    if (progress == null || progress.totalPages == 0) {
-      return const Padding(
-        padding: EdgeInsets.only(left: 34, top: 4, bottom: 8),
-        child: Text('WAITING FOR PAGE PROGRESS...'),
-      );
-    }
-
-    final percent = (progress.fraction * 100).round();
     return Padding(
-      padding: const EdgeInsets.only(left: 34, top: 4, bottom: 8),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          LinearProgressIndicator(value: progress.fraction),
-          const SizedBox(height: 8),
-          Text(
-            '$percent%  •  ${progress.completedPages} / ${progress.totalPages} PAGES',
-            style: Theme.of(context).textTheme.bodySmall,
+          header,
+          Padding(
+            padding: const EdgeInsets.only(left: 34, top: 4),
+            child: LinearProgressIndicator(
+              value: value,
+              color: isCurrent && failed ? color : null,
+            ),
           ),
-          if (progress.currentChapter.isNotEmpty)
+          if (detail != null)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(left: 34, top: 4),
               child: Text(
-                progress.currentChapter,
+                detail,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.bodySmall,
@@ -514,7 +538,7 @@ class _ArchiveImportSheetState extends State<ArchiveImportSheet> {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       const SizedBox(height: 6),
-      _buildImportSteps(activeStep: _importSteps.length - 1, complete: true),
+      _buildImportSteps(activeStep: _importSteps.length, complete: true),
       const SizedBox(height: 12),
       Row(
         mainAxisAlignment: MainAxisAlignment.center,

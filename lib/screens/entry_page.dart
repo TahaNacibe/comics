@@ -3,13 +3,12 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:luna_comics/core/models/chapter.dart';
 import 'package:luna_comics/core/models/chapter_reading_progress.dart';
 import 'package:luna_comics/core/models/liberary_entry.dart';
+import 'package:luna_comics/helpers/chapter_title.dart';
 import 'package:luna_comics/helpers/resposne_handler.dart';
 import 'package:luna_comics/screens/chapter_reader_page.dart';
 import 'package:luna_comics/services/liberary_manager.dart';
 import 'package:luna_comics/services/progress_manager.dart';
-import 'package:luna_comics/widgets/chapter_cover.dart';
 import 'package:luna_comics/widgets/floating_bottom_sheet.dart';
-import 'package:path/path.dart' as p;
 
 /// Shows an entry's chapters and lets the user read or delete them.
 class EntryPage extends StatefulWidget {
@@ -28,7 +27,8 @@ class _EntryPageState extends State<EntryPage> {
   @override
   void initState() {
     super.initState();
-    _chapters = widget.entry.chapters;
+    _chapters = [...widget.entry.chapters]
+      ..sort((a, b) => compareChapterPaths(a.path, b.path));
   }
 
   Future<bool> _confirm(String title, String message, String action) async =>
@@ -61,7 +61,7 @@ class _EntryPageState extends State<EntryPage> {
   }
 
   Future<void> _deleteChapter(Chapter chapter) async {
-    final chapterName = p.basenameWithoutExtension(chapter.path);
+    final chapterName = chapterTitle(chapter.path);
     final confirmed = await _confirm(
       'DELETE CHAPTER?',
       '$chapterName AND ITS READING PROGRESS WILL BE REMOVED.',
@@ -177,9 +177,8 @@ class _ChapterTileState extends State<_ChapterTile> {
   Widget build(BuildContext context) => Card(
     child: ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      leading: ChapterCover(chapter: widget.chapter, width: 46, height: 64),
       title: Text(
-        p.basenameWithoutExtension(widget.chapter.path),
+        chapterTitle(widget.chapter.path),
         maxLines: 2,
         overflow: TextOverflow.ellipsis,
       ),
