@@ -1,3 +1,4 @@
+import 'package:archive/archive.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -25,12 +26,12 @@ class ChapterReaderPage extends StatefulWidget {
 }
 
 class _ChapterReaderPageState extends State<ChapterReaderPage> {
-  late final Future<List<Uint8List>> _pagesFuture;
+  late final Future<List<ArchiveFile>> _pagesFuture;
   late final Future<void> _initialization;
   PageController? _pageController;
   final ValueNotifier<double> _zoomRequest = ValueNotifier<double>(1);
   final ValueNotifier<int> _resetZoomSignal = ValueNotifier<int>(0);
-  List<Uint8List> _pages = const [];
+  List<ArchiveFile> _pages = const [];
   int _pageCount = 0;
   int _currentPage = 0;
   double _zoom = 1;
@@ -53,12 +54,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
     super.dispose();
   }
 
-  Future<List<Uint8List>> _loadPages() async {
-    final files = await decodeChapterCbz(widget.chapter.path);
-    return files
-        .map((file) => Uint8List.fromList(file.content))
-        .toList(growable: false);
-  }
+  Future<List<ArchiveFile>> _loadPages() => decodeChapterCbz(widget.chapter.path);
 
   Future<void> _initializeReader() async {
     final opened = await markChapterOpened(widget.entry, widget.chapter);
@@ -337,7 +333,7 @@ class _ReaderPageScrubber extends StatelessWidget {
 }
 
 class _ChapterPage extends StatefulWidget {
-  final Uint8List bytes;
+  final List<int> bytes;
   final ValueNotifier<double> zoomRequest;
   final ValueNotifier<int> resetZoomSignal;
   final ValueChanged<double> onZoomChanged;
@@ -358,12 +354,16 @@ class _ChapterPage extends StatefulWidget {
 
 class _ChapterPageState extends State<_ChapterPage> {
   late final TransformationController _transformController;
+  late Uint8List _imageBytes;
   Size _viewportSize = Size.zero;
 
   @override
   void initState() {
     super.initState();
     _transformController = TransformationController();
+    _imageBytes = widget.bytes is Uint8List
+        ? widget.bytes as Uint8List
+        : Uint8List.fromList(widget.bytes);
     widget.zoomRequest.addListener(_applyRequestedZoom);
     widget.resetZoomSignal.addListener(_resetToFit);
   }
@@ -371,6 +371,11 @@ class _ChapterPageState extends State<_ChapterPage> {
   @override
   void didUpdateWidget(covariant _ChapterPage oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.bytes, widget.bytes)) {
+      _imageBytes = widget.bytes is Uint8List
+          ? widget.bytes as Uint8List
+          : Uint8List.fromList(widget.bytes);
+    }
     if (oldWidget.zoomRequest != widget.zoomRequest) {
       oldWidget.zoomRequest.removeListener(_applyRequestedZoom);
       widget.zoomRequest.addListener(_applyRequestedZoom);
@@ -420,7 +425,7 @@ class _ChapterPageState extends State<_ChapterPage> {
           ),
           child: Center(
             child: Image.memory(
-              widget.bytes,
+              _imageBytes,
               fit: BoxFit.contain,
               gaplessPlayback: true,
               cacheWidth: (constraints.maxWidth *
