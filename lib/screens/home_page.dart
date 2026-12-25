@@ -5,6 +5,7 @@ import 'package:luna_comics/screens/archive_import_sheet.dart';
 import 'package:luna_comics/screens/entry_page.dart';
 import 'package:luna_comics/screens/folder_selection_sheet.dart';
 import 'package:luna_comics/services/liberary_manager.dart';
+import 'package:luna_comics/services/category_manager.dart';
 import 'package:luna_comics/widgets/chapter_cover.dart';
 import 'package:luna_comics/widgets/floating_bottom_sheet.dart';
 
@@ -16,14 +17,19 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   List<LiberaryEntry> _entries = const [];
+  List<LibraryCategory> _categories = const [];
+  String? _selectedCategoryId;
   bool _loading = true;
   String? _error;
   String _query = '';
   bool _searchVisible = false;
 
-  List<LiberaryEntry> get _visibleEntries => _entries
-      .where((entry) => entry.title.toLowerCase().contains(_query.trim().toLowerCase()))
-      .toList(growable: false);
+  List<LiberaryEntry> get _visibleEntries => _entries.where((entry) {
+    final matchesQuery = entry.title.toLowerCase().contains(_query.trim().toLowerCase());
+    if (!matchesQuery || _selectedCategoryId == null) return matchesQuery;
+    final matches = _categories.where((item) => item.id == _selectedCategoryId);
+    return matches.isNotEmpty && matches.first.entryPaths.contains(entry.path);
+  }).toList(growable: false);
 
   @override
   void initState() {
@@ -36,11 +42,13 @@ class _HomePageState extends State<HomePage> {
       setState(() { _loading = true; _error = null; });
     }
     final result = await loadLibraryEntries();
+    final categoryResult = await loadLibraryCategories();
     if (!mounted) return;
     setState(() {
       _loading = false;
       if (result.success) {
         _entries = result.paylaod as List<LiberaryEntry>;
+        if (categoryResult.success) _categories = categoryResult.paylaod as List<LibraryCategory>;
         _error = null;
       } else {
         _error = result.error.isNotEmpty ? result.error : 'Could not load your library.';
@@ -66,6 +74,32 @@ class _HomePageState extends State<HomePage> {
       MaterialPageRoute(builder: (_) => EntryPage(entry: entry)),
     );
     if (deleted == true) await _loadLibrary();
+  }
+
+  Future<void> _createCategory() async {
+    final name = await showFloatingBottomSheet<String>(context: context, builder: (_) => const _CategoryNameSheet());
+    if (name == null || !mounted) return;
+    final result = await createLibraryCategory(name);
+    if (!mounted) return;
+    if (!result.success) { await showAppErrorSheet(context, result.error, details: result.paylaod); return; }
+    await _loadLibrary(showLoading: false);
+    final created = result.paylaod as LibraryCategory;
+    if (mounted) setState(() => _selectedCategoryId = created.id);
+  }
+
+  Future<void> _manageEntryCategories(LiberaryEntry entry) async {
+    final selected = await showFloatingBottomSheet<Set<String>>(
+      context: context,
+      builder: (_) => _CategoryPickerSheet(
+        categories: _categories,
+        initiallySelected: _categories.where((item) => item.entryPaths.contains(entry.path)).map((item) => item.id).toSet(),
+      ),
+    );
+    if (selected == null || !mounted) return;
+    final result = await setEntryCategories(entry.path, selected);
+    if (!mounted) return;
+    if (!result.success) { await showAppErrorSheet(context, result.error, details: result.paylaod); return; }
+    await _loadLibrary(showLoading: false);
   }
 
   Future<void> _refreshLibrary() async {
@@ -137,6 +171,20 @@ class _HomePageState extends State<HomePage> {
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         slivers: [
+          if (!_searchVisible)
+            SliverToBoxAdapter(child: SizedBox(height: 48, child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 12), scrollDirection: Axis.horizontal,
+              children: [
+                Padding(padding: const EdgeInsets.only(right: 7), child: ChoiceChip(
+                  label: const Text('All'), selected: _selectedCategoryId == null,
+                  onSelected: (_) => setState(() => _selectedCategoryId = null))),
+                ..._categories.map((category) => Padding(padding: const EdgeInsets.only(right: 7), child: ChoiceChip(
+                  label: Text('${category.name}  ·  ${category.entryPaths.length}'),
+                  selected: _selectedCategoryId == category.id,
+                  onSelected: (_) => setState(() => _selectedCategoryId = category.id)))),
+                ActionChip(avatar: const Icon(LucideIcons.plus, size: 16), label: const Text('New category'), onPressed: _createCategory),
+              ],
+            ))),
           if (_searchVisible)
             SliverPadding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
@@ -214,6 +262,7 @@ class _HomePageState extends State<HomePage> {
                       (context, index) => _LibraryCard(
                         entry: entries[index],
                         onTap: () => _openEntry(entries[index]),
+                        onManageCategories: () => _manageEntryCategories(entries[index]),
                       ),
                       childCount: entries.length,
                     ),
@@ -230,7 +279,8 @@ class _HomePageState extends State<HomePage> {
 class _LibraryCard extends StatelessWidget {
   final LiberaryEntry entry;
   final VoidCallback onTap;
-  const _LibraryCard({required this.entry, required this.onTap});
+  final VoidCallback onManageCategories;
+  const _LibraryCard({required this.entry, required this.onTap, required this.onManageCategories});
 
   @override
   Widget build(BuildContext context) {
@@ -262,6 +312,14 @@ class _LibraryCard extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                   ),
+                  Positioned(left: 3, top: 3, child: Material(
+                    color: Colors.black.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(20),
+                    child: IconButton(tooltip: 'Add to categories', visualDensity: VisualDensity.compact,
+                      constraints: const BoxConstraints(minWidth: 32, minHeight: 32), padding: EdgeInsets.zero,
+                      onPressed: onManageCategories,
+                      icon: const Icon(LucideIcons.folderPlus, size: 16, color: Colors.white)),
+                  )),
                   Positioned(
                     right: 5,
                     top: 5,
@@ -294,4 +352,55 @@ class _LibraryCard extends StatelessWidget {
       ),
     );
   }
+}
+
+
+class _CategoryNameSheet extends StatefulWidget {
+  const _CategoryNameSheet();
+  @override
+  State<_CategoryNameSheet> createState() => _CategoryNameSheetState();
+}
+class _CategoryNameSheetState extends State<_CategoryNameSheet> {
+  final _controller = TextEditingController();
+  @override
+  void dispose() { _controller.dispose(); super.dispose(); }
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    const SheetHeading(title: 'New category', subtitle: 'Create a collection for your comics.'),
+    const SizedBox(height: 16),
+    TextField(controller: _controller, autofocus: true, textCapitalization: TextCapitalization.sentences,
+      decoration: const InputDecoration(hintText: 'Category name'),
+      onSubmitted: (_) => Navigator.pop(context, _controller.text.trim())),
+    const SizedBox(height: 14),
+    SizedBox(width: double.infinity, child: FilledButton(
+      onPressed: () { final name = _controller.text.trim(); if (name.isNotEmpty) Navigator.pop(context, name); },
+      child: const Text('Create category'))),
+  ]);
+}
+
+class _CategoryPickerSheet extends StatefulWidget {
+  final List<LibraryCategory> categories;
+  final Set<String> initiallySelected;
+  const _CategoryPickerSheet({required this.categories, required this.initiallySelected});
+  @override
+  State<_CategoryPickerSheet> createState() => _CategoryPickerSheetState();
+}
+class _CategoryPickerSheetState extends State<_CategoryPickerSheet> {
+  late final Set<String> _selected = {...widget.initiallySelected};
+  @override
+  Widget build(BuildContext context) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+    const SheetHeading(title: 'Organize comic', subtitle: 'Choose every category this title belongs to.'),
+    const SizedBox(height: 10),
+    if (widget.categories.isEmpty)
+      const Padding(padding: EdgeInsets.symmetric(vertical: 20), child: Center(child: Text('Create a category first.')))
+    else
+      Flexible(child: ListView(shrinkWrap: true, children: widget.categories.map((category) => CheckboxListTile(
+        contentPadding: EdgeInsets.zero, dense: true, title: Text(category.name),
+        value: _selected.contains(category.id),
+        onChanged: (checked) => setState(() { if (checked == true) { _selected.add(category.id); } else { _selected.remove(category.id); } }),
+      )).toList())),
+    const SizedBox(height: 10),
+    SizedBox(width: double.infinity, child: FilledButton(
+      onPressed: () => Navigator.pop(context, _selected), child: const Text('Save categories'))),
+  ]);
 }
